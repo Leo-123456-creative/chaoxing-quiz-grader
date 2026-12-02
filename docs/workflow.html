@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>超星测验批改器 — 可视化工作流</title>
+<style>
+  :root{
+    --bg:#080c16;
+    --panel:#101728;
+    --panel-2:#0d1322;
+    --line:#22304d;
+    --text:#e8eefb;
+    --muted:#8fa2c0;
+    --teal:#5eead4;
+    --blue:#6ea8fe;
+    --pink:#f472b6;
+    --amber:#fbbf24;
+    --green:#34d399;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 600px at 12% -8%, rgba(110,168,254,.16), transparent 60%),
+      radial-gradient(900px 500px at 92% 4%, rgba(94,234,212,.12), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  code{white-space:nowrap}
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size:56px 56px;
+    mask-image:radial-gradient(circle at 50% 0%, #000 0%, transparent 78%);
+    pointer-events:none;
+    z-index:0;
+  }
+  .wrap{position:relative; z-index:1; max-width:1240px; margin:0 auto; padding:56px 28px 72px}
+
+  /* ---------- hero ---------- */
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:10px;
+    font-family:Consolas,"JetBrains Mono",monospace;
+    font-size:12px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--teal);
+    border:1px solid rgba(94,234,212,.28);
+    background:rgba(94,234,212,.06);
+    padding:7px 14px; border-radius:999px;
+  }
+  .eyebrow::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--teal); box-shadow:0 0 12px var(--teal)}
+  h1{
+    font-size:clamp(32px,5vw,54px);
+    line-height:1.12;
+    margin:22px 0 14px;
+    letter-spacing:-.02em;
+    font-weight:800;
+  }
+  h1 .grad{
+    background:linear-gradient(100deg,var(--teal),var(--blue) 55%,var(--pink));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .lead{max-width:760px; color:var(--muted); font-size:17px; margin:0 0 24px}
+  .meta{display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px}
+  .chip{
+    font-family:Consolas,"JetBrains Mono",monospace;
+    font-size:12px; color:#c8d6ee;
+    border:1px solid var(--line); background:rgba(255,255,255,.03);
+    padding:6px 12px; border-radius:999px;
+  }
+  .chip b{color:var(--blue); font-weight:600}
+
+  /* ---------- flow strip ---------- */
+  .section-label{
+    display:flex; align-items:center; gap:14px;
+    margin:56px 0 22px;
+    font-family:Consolas,"JetBrains Mono",monospace;
+    font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);
+  }
+  .section-label::after{content:""; flex:1; height:1px; background:linear-gradient(90deg,var(--line),transparent)}
+
+  .flow{
+    display:grid;
+    grid-template-columns:repeat(7, minmax(0,1fr));
+    gap:10px;
+    align-items:stretch;
+  }
+  .node{
+    position:relative;
+    background:linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015));
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 13px 14px;
+    min-height:132px;
+    display:flex; flex-direction:column; gap:6px;
+    transition:transform .25s ease, border-color .25s ease, background .25s ease;
+  }
+  .node:hover{transform:translateY(-4px); border-color:rgba(110,168,254,.55); background:linear-gradient(180deg, rgba(110,168,254,.10), rgba(255,255,255,.02))}
+  .node::after{
+    content:""; position:absolute; top:50%; right:-9px;
+    width:8px; height:8px; border-top:1.5px solid var(--line); border-right:1.5px solid var(--line);
+    transform:translateY(-50%) rotate(45deg);
+  }
+  .node:last-child::after{display:none}
+  .node .num{
+    font-family:Consolas,"JetBrains Mono",monospace;
+    font-size:11px; color:var(--muted); letter-spacing:.12em;
+  }
+  .node .name{font-size:15px; font-weight:700; letter-spacing:.01em}
+  .node .desc{font-size:12px; color:var(--muted); line-height:1.45; margin-top:auto}
+  .node .tag{
+    align-self:flex-start;
+    font-family:Consolas,"JetBrains Mono",monospace;
+    font-size:10px; padding:2px 7px; border-radius:5px;
+    border:1px solid var(--line); color:var(--muted);
+  }
+  .node.vision{
+    border-color:rgba(244,114,182,.45);
+    background:linear-gradient(180deg, rgba(244,114,182,.13), rgba(244,114,182,.04));
+    box-shadow:0 0 0 1px rgba(244,114,182,.08), 0 18px 40px -24px rgba(244,114,182,.5);
+  }
+  .node.vision .tag{color:var(--pink); border-color:rgba(244,114,182,.4)}
+  .node.out{border-color:rgba(52,211,153,.4); background:linear-gradient(180deg, rgba(52,211,153,.10), rgba(52,211,153,.03))}
+  .node.out .tag{color:var(--green); border-color:rgba(52,211,153,.4)}
+
+  /* ---------- pipeline detail ---------- */
+  .detail-grid{
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0,1fr));
+    gap:16px;
+  }
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.012));
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:22px 22px 20px;
+    position:relative;
+    overflow:hidden;
+  }
+  .card::before{
+    content:""; position:absolute; inset:0 auto auto 0; height:2px; width:100%;
+    background:linear-gradient(90deg,var(--blue),transparent 70%);
+    opacity:.7;
+  }
+  .card.pink::before{background:linear-gradient(90deg,var(--pink),transparent 70%)}
+  .card.teal::before{background:linear-gradient(90deg,var(--teal),transparent 70%)}
+  .card h3{margin:2px 0 6px; font-size:17px; letter-spacing:.01em}
+  .card .stepno{
+    font-family:Consolas,"JetBrains Mono",monospace; font-size:11px; color:var(--muted);
+    letter-spacing:.14em;
+  }
+  .card p{margin:8px 0 12px; color:var(--muted); font-size:13.5px}
+  .card ul{margin:0; padding-left:18px; color:var(--muted); font-size:13.5px}
+  .card li{margin:5px 0}
+  .code{
+    font-family:Consolas,"JetBrains Mono","Courier New",monospace;
+    font-size:12.5px; color:#cfe0ff;
+    background:#0a0f1c; border:1px solid var(--line); border-radius:9px;
+    padding:10px 12px; overflow-x:auto; white-space:nowrap;
+  }
+  .code .c{color:#5c718f}
+  .code .k{color:var(--teal)}
+  .code .s{color:#f0b8d8}
+
+  /* ---------- example transform ---------- */
+  .transform{
+    display:grid; grid-template-columns:1fr 46px 1fr; gap:14px; align-items:center;
+    margin-top:6px;
+  }
+  .transform .box{
+    background:#0a0f1c; border:1px solid var(--line); border-radius:10px;
+    padding:12px 14px; font-size:13px; color:#b9c9e4; min-height:74px;
+  }
+  .transform .box.bad{color:#f0a6c8; border-color:rgba(244,114,182,.35)}
+  .transform .box.good{color:#a9f0d8; border-color:rgba(94,234,212,.35)}
+  .transform .box small{display:block; font-family:Consolas,monospace; font-size:10px; letter-spacing:.12em; color:var(--muted); margin-bottom:6px; text-transform:uppercase}
+  .transform .arrow{display:flex; align-items:center; justify-content:center; color:var(--muted)}
+  .transform .arrow svg{width:30px; height:30px}
+
+  /* ---------- gates / table ---------- */
+  .gates{list-style:none; margin:0; padding:0; display:grid; gap:9px}
+  .gates li{display:flex; gap:10px; align-items:flex-start; font-size:13.5px; color:#c6d3e8}
+  .gates .box{
+    flex:0 0 auto; width:17px; height:17px; margin-top:3px; border-radius:5px;
+    border:1px solid rgba(94,234,212,.5); background:rgba(94,234,212,.07);
+    display:flex; align-items:center; justify-content:center; color:var(--teal); font-size:11px;
+  }
+  table{width:100%; border-collapse:collapse; font-size:13.5px}
+  th,td{text-align:left; padding:10px 12px; border-bottom:1px solid rgba(34,48,77,.7); vertical-align:top}
+  th{color:var(--muted); font-weight:600; font-size:12px; letter-spacing:.06em; text-transform:uppercase}
+  td{color:#c6d3e8}
+  td code{font-family:Consolas,monospace; font-size:12px; color:var(--blue); background:rgba(110,168,254,.08); padding:1px 5px; border-radius:4px}
+
+  /* ---------- repo tree ---------- */
+  .tree{
+    font-family:Consolas,"JetBrains Mono",monospace;
+    font-size:13px; line-height:1.85; color:#a9bcd8;
+    background:#0a0f1c; border:1px solid var(--line); border-radius:14px;
+    padding:20px 22px; overflow-x:auto; white-space:pre;
+  }
+  .tree .d{color:var(--blue)}
+  .tree .f{color:#d8e5fb}
+  .tree .n{color:#63779a}
+
+  footer{
+    margin-top:52px; padding-top:22px; border-top:1px solid var(--line);
+    display:flex; flex-wrap:wrap; gap:14px; justify-content:space-between;
+    color:#63779a; font-size:12px;
+    font-family:Consolas,"JetBrains Mono",monospace;
+  }
+  footer .dot{color:var(--teal)}
+
+  @keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:translateY(0)}}
+  .node,.card{animation:rise .55s ease both}
+  .node:nth-child(1){animation-delay:.02s}.node:nth-child(2){animation-delay:.07s}
+  .node:nth-child(3){animation-delay:.12s}.node:nth-child(4){animation-delay:.17s}
+  .node:nth-child(5){animation-delay:.22s}.node:nth-child(6){animation-delay:.27s}
+  .node:nth-child(7){animation-delay:.32s}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important; transition:none!important}}
+
+  @media (max-width:1040px){
+    .flow{grid-template-columns:repeat(4, minmax(0,1fr))}
+    .node::after{display:none}
+    .detail-grid{grid-template-columns:1fr}
+  }
+  @media (max-width:680px){
+    .wrap{padding:34px 18px 52px}
+    .flow{grid-template-columns:repeat(2, minmax(0,1fr))}
+    .transform{grid-template-columns:1fr}
+    .transform .arrow{transform:rotate(90deg); height:26px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= HERO ================= -->
+  <span class="eyebrow">AI Skill · MHTML → Markdown</span>
+  <h1>超星测验批改器<br><span class="grad">从混淆页面到逐题批改</span></h1>
+  <p class="lead">
+    输入一份学习通保存的 MHTML 页面，输出「复述题目 + 判定 + 解析 + 得分」的 Markdown 报告。
+    题目文字来自页面原始字节，不是截图 OCR；唯一需要视觉能力的一步，是识读页面内嵌的
+    <code style="font-family:Consolas,monospace;color:var(--pink)">font-cxsecret</code> 字形表。
+  </p>
+  <div class="meta">
+    <span class="chip"><b>Python</b> 3.9+</span>
+    <span class="chip"><b>依赖</b> 仅 Pillow（渲染字形表）</span>
+    <span class="chip"><b>输出</b> 逐题复述 + 批改 + 得分</span>
+    <span class="chip"><b>License</b> MIT</span>
+  </div>
+
+  <!-- ================= FLOW STRIP ================= -->
+  <div class="section-label">Pipeline · 七步</div>
+  <div class="flow">
+    <div class="node">
+      <div class="num">00 / INPUT</div>
+      <div class="name">MHTML</div>
+      <div class="desc">学习通「网页，单个文件」保存的答题页</div>
+      <span class="tag">.mhtml</span>
+    </div>
+    <div class="node">
+      <div class="num">01 / UNPACK</div>
+      <div class="name">拆包</div>
+      <div class="desc">定位答题文档，抽取内嵌字体与图片</div>
+      <span class="tag">prepare.py</span>
+    </div>
+    <div class="node">
+      <div class="num">02 / CMAP</div>
+      <div class="name">解析码表</div>
+      <div class="desc">手写 TrueType 解析，取出全部码位</div>
+      <span class="tag">struct</span>
+    </div>
+    <div class="node vision">
+      <div class="num">03 / VISION</div>
+      <div class="name">识读字形</div>
+      <div class="desc">带标签的字形表 → codepoint 映射</div>
+      <span class="tag">唯一人工/视觉步</span>
+    </div>
+    <div class="node">
+      <div class="num">04 / DECODE</div>
+      <div class="name">解码解析</div>
+      <div class="desc">还原全文，抽取题干、选项、选中项</div>
+      <span class="tag">questions.json</span>
+    </div>
+    <div class="node">
+      <div class="num">05 / GRADE</div>
+      <div class="name">学科判分</div>
+      <div class="desc">逐题推理，写入答案与解析</div>
+      <span class="tag">answer / explanation</span>
+    </div>
+    <div class="node out">
+      <div class="num">06 / REPORT</div>
+      <div class="name">生成报告</div>
+      <div class="desc">固定模板 + 汇总表 + 折算得分</div>
+      <span class="tag">report.md</span>
+    </div>
+  </div>
+
+  <!-- ================= DETAIL ================= -->
+  <div class="section-label">Inside · 每一步在做什么</div>
+  <div class="detail-grid">
+
+    <div class="card teal">
+      <div class="stepno">STEP 01 — UNPACK</div>
+      <h3>从一个 MHTML 里找出真正的答题页</h3>
+      <p>MHTML 是一个 MIME 容器，外层框架页没有题目。按权重给每个 HTML part 打分：
+         URL 含 <code style="color:var(--teal)">doHomeWorkNew</code> 或
+         <code style="color:var(--teal)">/work/dowork</code> 加 100 分，
+         含 <code style="color:var(--teal)">singleQuesId</code> 加 60 分。</p>
+      <div class="code"><span class="c"># 同时兼容「作业」与「测验」两套模板</span><br><span class="k">python</span> scripts/prepare.py quiz.mhtml -o work/</div>
+    </div>
+
+    <div class="card">
+      <div class="stepno">STEP 02 — CMAP</div>
+      <h3>不装 fontTools，也能读 TrueType</h3>
+      <p>偏移表 → 16 字节表记录 → <code style="color:var(--blue)">cmap</code> 子表 →
+         format 4 / format 12 分段。标准库 <code style="color:var(--blue)">struct</code>
+         足够，适配没有第三方库的 agent 沙箱。</p>
+      <div class="code"><span class="c"># font.ttf → codepoints.json</span><br>offsets → cmap → segments → <span class="s">[20932, 24750, …]</span></div>
+    </div>
+
+    <div class="card pink">
+      <div class="stepno">STEP 03 — VISION</div>
+      <h3>读字形，而不是猜上下文</h3>
+      <p>把每个码位渲染成 110px 字形，6 列排布，下方标红色十六进制。
+         视觉模型逐个识读，得到 <code style="color:var(--pink)">mapping.json</code>。
+         同一课程不同页面的码位映射零重叠，必须逐页建立。</p>
+      <div class="code">{ <span class="s">"0x51c4"</span>: <span class="s">"组"</span>, <span class="s">"0x60ae"</span>: <span class="s">"进"</span>, <span class="s">"0x60b0"</span>: <span class="s">"泳"</span> }</div>
+      <div class="transform" style="margin-top:14px">
+        <div class="box bad"><small>解码前 · 页面字节</small>下列悴个氨基酸在pH=6的慳液悱悮行电悰时向负极悰动（ ）</div>
+        <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12h15M13 6l6 6-6 6"/></svg></div>
+        <div class="box good"><small>解码后 · 精确原文</small>下列哪个氨基酸在pH=6的溶液中进行电泳时向负极泳动（ ）</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stepno">STEP 04 — DECODE</div>
+      <h3>把 DOM 变成结构化题目</h3>
+      <p>套用映射解码全文，按 <code style="color:var(--blue)">singleQuesId</code>
+         切块，抽取题干、选项字母、选项文本，以及
+         <code style="color:var(--blue)">aria-checked="true"</code> 的选中项。
+         判断题的 A/B 会在报告里渲染成对/错。</p>
+      <div class="code"><span class="c"># 输出并自检</span><br>parsed 5 question(s) → questions.json</div>
+    </div>
+
+    <div class="card">
+      <div class="stepno">STEP 05 — GRADE</div>
+      <h3>按学科规则判分，而不是按“选中=正确”</h3>
+      <p>逐题先判定知识点，再写规则、代入选项、排序或排除。每题给一两句
+         「为什么」，错题点出错因；题库本身有误时保留原文并单独标注。</p>
+      <div class="code"><span class="s">"answer"</span>: <span class="s">"D"</span>, <span class="s">"correct"</span>: true,<br><span class="s">"explanation"</span>: <span class="s">"pH &lt; pI 带正电，向负极泳动"</span></div>
+    </div>
+
+    <div class="card teal">
+      <div class="stepno">STEP 06 — REPORT</div>
+      <h3>固定模板，可复核、可重复生成</h3>
+      <p>头部题量与题型分布 → 每题「题干 / 选项 / 你的答案 / 正确答案 / 判定 / 解析」
+         → 汇总表 → 折算得分。<code style="color:var(--teal)">questions.json</code>
+         是唯一事实源，改答案后重新渲染即可。</p>
+      <div class="code"><span class="k">python</span> scripts/build_report.py work/questions.json -o report.md</div>
+    </div>
+
+  </div>
+
+  <!-- ================= WHY NOT OCR + GATES ================= -->
+  <div class="section-label">Guardrails · 为什么这样做</div>
+  <div class="detail-grid">
+
+    <div class="card pink">
+      <div class="stepno">WHY NOT OCR</div>
+      <h3>截图 OCR 会“编造”化学</h3>
+      <p>这些页面的题干只有 5–7 px 高。放大、二值化、Windows OCR、通用视觉模型
+         都会失败或给出看似合理的幻觉答案（实测把氨基酸题识别成 MnO₂ / KMnO₄）。</p>
+      <table style="margin-top:6px">
+        <tr><th>路径</th><th>结果</th></tr>
+        <tr><td>截图 + OCR</td><td style="color:#f0a6c8">失败 / 幻觉</td></tr>
+        <tr><td>复制网页文本</td><td style="color:#f0a6c8">乱码（混淆码位）</td></tr>
+        <tr><td>MHTML + 字形表</td><td style="color:#a9f0d8">100% 精确</td></tr>
+      </table>
+    </div>
+
+    <div class="card teal">
+      <div class="stepno">QUALITY GATES</div>
+      <h3>交付前必须全过</h3>
+      <ul class="gates">
+        <li><span class="box">✓</span>页面上的每道题恰好出现一次，顺序一致</li>
+        <li><span class="box">✓</span>题干逐字复述，选项完整，选中字母正确</li>
+        <li><span class="box">✓</span>每题都有答案与解析，错题点出错因</li>
+        <li><span class="box">✓</span>汇总表与得分算术一致</li>
+        <li><span class="box">✓</span>报告中无姓名、学号、课程 ID、本地路径</li>
+        <li><span class="box">✓</span><code style="color:var(--teal)">sanitize_check.py</code> 扫描通过</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- ================= TREE ================= -->
+  <div class="section-label">Repository · 开源仓库结构</div>
+  <div class="tree"><span class="d">chaoxing-quiz-grader/</span>
+├── <span class="f">SKILL.md</span>                  <span class="n"># 技能入口：工作流 / 硬规则 / 质量门禁</span>
+├── <span class="f">README.md</span>
+├── <span class="f">LICENSE</span>                   <span class="n"># MIT</span>
+├── <span class="f">requirements.txt</span>            <span class="n"># 仅 Pillow（渲染字形表）</span>
+├── <span class="d">scripts/</span>
+│   ├── <span class="f">quizlib.py</span>              <span class="n"># MHTML 拆包 / cmap 解析 / 题目解析</span>
+│   ├── <span class="f">prepare.py</span>              <span class="n"># 步骤 1：拆包 + 渲染字形表</span>
+│   ├── <span class="f">decode_quiz.py</span>          <span class="n"># 步骤 2：解码 + 结构化</span>
+│   ├── <span class="f">build_report.py</span>         <span class="n"># 步骤 3：生成批改报告</span>
+│   └── <span class="f">sanitize_check.py</span>       <span class="n"># 开源前隐私扫描</span>
+├── <span class="d">references/</span>
+│   ├── <span class="f">chaoxing-dom.md</span>         <span class="n"># 作业 / 测验两套 DOM</span>
+│   ├── <span class="f">font-deobfuscation.md</span>   <span class="n"># font-cxsecret 原理</span>
+│   └── <span class="f">grading-guide.md</span>        <span class="n"># 判分规范</span>
+├── <span class="d">examples/</span>                  <span class="n"># 六份脱敏成功案例（5/5、4/5、10/10）</span>
+└── <span class="d">docs/</span>
+    └── <span class="f">workflow.html</span>           <span class="n"># 本页</span></div>
+
+  <footer>
+    <span>chaoxing-quiz-grader <span class="dot">·</span> MIT</span>
+    <span>MHTML → 字形表 → 解码 → 判分 → Markdown</span>
+  </footer>
+
+</div>
+</body>
+</html>

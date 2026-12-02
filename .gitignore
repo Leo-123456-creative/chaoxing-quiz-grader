@@ -1,0 +1,20 @@
+# Working directories
+work/
+_test/
+_test2/
+tmp/
+out/
+
+# Quiz source pages may contain personal course data - never commit
+*.mhtml
+*.mht
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
